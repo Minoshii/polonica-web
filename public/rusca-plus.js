@@ -48,7 +48,7 @@
     '.rx-btn:active{transform:scale(.96)}',
     '.rx-btn.pri{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#fff)}',
     '.rx-count{color:var(--text3);font-size:12.5px}',
-    '.rx-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px}',
+    '.rx-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px;align-items:start}',
     '.rx-row{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px 12px;text-align:left;display:block;width:100%;font:inherit;color:var(--text);cursor:pointer;transition:border-color .15s,transform .2s ' + EASE + '}',
     '.rx-row:hover{border-color:var(--accent);transform:translateY(-1px)}',
     '.rx-row .top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}',
@@ -56,6 +56,15 @@
     '.rx-row .mean small{color:var(--text2);display:block;font-size:12px;margin-top:2px}',
     '.rx-row.open .mean,.rx-all .rx-row .mean,.rx-row .mean.always{display:block}',
     '.rx-row .hint{font-size:11px;color:var(--text3);margin-top:4px}',
+    '.rx-mc{display:grid;grid-template-columns:1fr 1fr;gap:3px 12px;margin-top:8px;padding-top:8px;border-top:1px dashed var(--border)}',
+    '.rx-mc .c{display:flex;gap:6px;align-items:baseline;min-width:0;font-size:13.5px;line-height:1.3}',
+    '.rx-mc .pr{flex:none;width:50px;white-space:nowrap;color:var(--text3);font-size:11.5px}',
+    '.rx-mc .f{min-width:0}',
+    '.rx-mc .f .rx-ru{font-weight:650}',
+    '.rx-mc .f .rx-tl{font-size:11px;line-height:1.25}',
+    '.rx-mc-l{grid-column:1/-1;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--text3);font-weight:700;margin-bottom:2px}',
+    '.rx-more{display:inline-block;margin-top:8px;font-size:12px;font-weight:700;color:var(--accent-text,var(--accent));cursor:pointer}',
+    '.rx-more:hover{text-decoration:underline}',
     '.rx-row.open .hint,.rx-all .rx-row .hint{display:none}',
     '.rx-b{flex:none;font-size:10.5px;font-weight:600;padding:2px 8px;border-radius:999px;border:1px solid currentColor;white-space:nowrap}',
     '.rx-b-m{color:var(--rx-m)}.rx-b-f{color:var(--rx-f)}.rx-b-n{color:var(--rx-n)}.rx-b-pl{color:var(--rx-pl)}.rx-b-a{color:var(--rx-a)}.rx-b-v{color:var(--rx-v)}.rx-b-d,.rx-b-p{color:var(--text2)}',
@@ -212,14 +221,29 @@
   var GL = { m: 'eril', f: 'dişil', n: 'nötr', pl: 'çoğul', a: 'sıfat', v: 'fiil', d: 'zarf / diğer', p: 'kalıp' };
 
   /* ---------- veri ---------- */
-  var W = DATA.w, VB = DATA.v, VBYINF = {};
-  VB.forEach(function (v) { V(v); v.inf = mono(v.inf); if (v.pf) v.pf = mono(v.pf); VBYINF[plain(v.inf)] = v; });
+  var W = DATA.w, VB = DATA.v, VBYINF = {}, VBYPF = {};
+  VB.forEach(function (v) { V(v); v.inf = mono(v.inf); if (v.pf) v.pf = mono(v.pf); VBYINF[plain(v.inf)] = v; if (v.pf) VBYPF[plain(v.pf)] = v; });
   var ADJ = W.filter(function (w) { return w.c === 'a' && adjForms(w.ru); });
   var NOUNS = W.filter(function (w) { return w.c === 'm' || w.c === 'f' || w.c === 'n'; });
   var PLN = W.filter(function (w) { return w.pl; });
   var PLIRR = PLN.filter(function (w) { return plKind(w); });
   function topicsOf(list) { return uniq(list.map(function (w) { return w.t; })); }
 
+  /* küçük çekim tablosu: я | мы · ты | вы · он/она | они */
+  var MPR = ['я', 'ты', 'он/она́', 'мы', 'вы', 'они́'];
+  function miniConj(forms, label) {
+    if (!forms) return '';
+    var cell = function (i) { var f = mono(forms[i]); return '<div class="c"><span class="pr">' + MPR[i] + '</span><span class="f"><span class="rx-ru">' + esc(f) + '</span><span class="rx-tl">' + translit(f) + '</span></span></div>'; };
+    return '<div class="rx-mc"><div class="rx-mc-l">' + label + '</div>' + [0, 3, 1, 4, 2, 5].map(cell).join('') + '</div>';
+  }
+  /* bir kelime için doğru çekim: imperfektifse şimdiki, perfektifse gelecek */
+  function verbOf(ru) {
+    var k = plain(ru), v = VBYINF[k];
+    if (v) { var o = V(v); return { v: v, key: k, tab: o.pres ? 'pres' : 'past', html: o.pres ? miniConj(o.pres, 'Şimdiki zaman') : miniConj(o.fut, 'Gelecek zaman (şimdiki zamanı yok)') }; }
+    v = VBYPF[k];
+    if (v) return { v: v, key: plain(v.inf), tab: 'fut', html: miniConj(V(v).pfut, 'Gelecek zaman · perfektif (eşi: ' + esc(v.inf) + ')') };
+    return null;
+  }
   function conjTable(forms) { return '<table class="rx-cj">' + forms.map(function (f, i) { return '<tr><td class="p">' + PRON[i] + '</td><td>' + RU(f) + '</td></tr>'; }).join('') + '</table>'; }
 
   /* ============ 📐 FİİL & ZAMAN ============ */
@@ -293,7 +317,7 @@
     });
     $('#rx-vcount').textContent = list.length + ' fiil';
     $('#rx-vlist').innerHTML = list.map(function (v) {
-      return '<button class="rx-row" data-verb="' + esc(plain(v.inf)) + '"><div class="top"><div>' + RU(v.inf) + '</div><span class="rx-b rx-b-' + v.k + '">' + KTYPE[v.k] + '</span></div><div class="mean always">' + esc(v.tr) + (v.pf ? '<small>perfektif: ' + esc(v.pf) + '</small>' : '') + '</div></button>';
+      return '<button class="rx-row" data-verb="' + esc(plain(v.inf)) + '"><div class="top"><div>' + RU(v.inf) + '</div><span class="rx-b rx-b-' + v.k + '">' + KTYPE[v.k] + '</span></div><div class="mean always">' + esc(v.tr) + (v.pf ? '<small>perfektif: ' + esc(v.pf) + '</small>' : '') + '</div>' + verbOf(v.inf).html + '<div class="hint">geçmiş ve gelecek için dokun</div></button>';
     }).join('');
   }
   function openVerb(key, tab) {
@@ -357,8 +381,8 @@
     });
     $('#rx-wcount').textContent = list.length + ' kelime';
     $('#rx-wlist').innerHTML = list.map(function (w) {
-      var k = w.pl && plKind(w), vb = w.c === 'v' && VBYINF[plain(w.ru)];
-      return '<button class="rx-row"' + (vb ? ' data-verb="' + esc(plain(w.ru)) + '"' : '') + '><div class="top"><div>' + RU(w.ru) + '</div><span class="rx-b rx-b-' + w.c + '">' + GL[w.c] + '</span></div><div class="hint">' + (vb ? 'çekimi görmek için dokun' : 'anlamı için dokun') + '</div><div class="mean"><b>' + esc(w.tr) + '</b>' + (w.pl ? '<small>çoğul: ' + esc(mono(w.pl)) + (k ? '<span class="rx-ist">istisna · ' + k + '</span>' : '') + '</small>' : '') + '</div></button>';
+      var k = w.pl && plKind(w), vb = w.c === 'v' && verbOf(w.ru);
+      return '<button class="rx-row"><div class="top"><div>' + RU(w.ru) + '</div><span class="rx-b rx-b-' + w.c + '">' + GL[w.c] + '</span></div><div class="hint">' + (vb ? 'çekimi görmek için dokun' : 'anlamı için dokun') + '</div><div class="mean"><b>' + esc(w.tr) + '</b>' + (w.pl ? '<small>çoğul: ' + esc(mono(w.pl)) + (k ? '<span class="rx-ist">istisna · ' + k + '</span>' : '') + '</small>' : '') + (vb ? vb.html + '<span class="rx-more" data-verbmore="' + esc(vb.key) + '" data-tab="' + vb.tab + '">Bütün zamanlar →</span>' : '') + '</div></button>';
     }).join('');
   }
 
@@ -523,6 +547,8 @@
   }
 
   function onClick(e) {
+    var vm = e.target.closest('[data-verbmore]');
+    if (vm) { openVerb(vm.dataset.verbmore, vm.dataset.tab); return; }
     var t = e.target.closest('button');
     if (!t) { if (e.target.id === 'rx-sheet') $('#rx-sheet').classList.remove('on'); return; }
     var inRx = t.closest('.rx, .rx-sheet'); if (!inRx) return;
